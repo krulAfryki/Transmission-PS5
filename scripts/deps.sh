@@ -15,8 +15,13 @@ SRC="$DEPS/src"
 LOGS="$DEPS/logs"
 SDK_DIR="$DEPS/ps5-payload-sdk"
 
-SDK_VERSION="v0.50" # the startup code of the SDK knows the firmware versions one by one: v0.50 is the first with firmware 14.20-14.42
-SDK_URL="https://github.com/ps5-payload-dev/sdk/releases/download/${SDK_VERSION}/ps5-payload-sdk.zip"
+SDK_RELEASE="v0.50"
+# The startup code of the SDK (crt) knows the firmware versions one by one. The release v0.50 stops at 14.22; 14.23, 14.40 and 14.42 were added after it and are not released yet,
+# so crt/ (and only crt/) is rebuilt from this commit. When a release with them appears: raise SDK_RELEASE and remove SDK_CRT_COMMIT.
+SDK_CRT_COMMIT="ca939c8d983adfce23df9d58d803695452424e3b"
+SDK_VERSION="${SDK_RELEASE}-crt-${SDK_CRT_COMMIT:0:7}" # names the installed SDK (stamp, build folder, report)
+SDK_REPO="https://github.com/ps5-payload-dev/sdk"
+SDK_URL="${SDK_REPO}/releases/download/${SDK_RELEASE}/ps5-payload-sdk.zip"
 SDK_SHA256="2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2"
 
 ZLIB_URL="https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz"
@@ -78,19 +83,25 @@ case "$(uname -s)" in
         ;;
     *) die "unsupported system: $(uname -s)" ;;
 esac
-for t in curl unzip tar make perl cmake; do have "$t" || die "not found: $t"; done
+for t in git curl unzip tar make perl cmake; do have "$t" || die "not found: $t"; done
 printf 'LLVM: %s (%s)\n' "$LLVM_CONFIG" "$("$LLVM_CONFIG" --version)"
 
 # ---------- 2. SDK ----------
 # the stamp records which version is installed: a folder .deps from an older version must not keep the old SDK (the libraries below live inside it and are built again)
 if [ ! -f "$SDK_DIR/toolchain/prospero.sh" ] || [ "$(cat "$SDK_DIR/.ps5tm-sdk-version" 2>/dev/null)" != "$SDK_VERSION" ]; then
     say "ps5-payload-sdk $SDK_VERSION"
-    fetch "$SDK_URL" "$DL/ps5-payload-sdk-$SDK_VERSION.zip" "$SDK_SHA256"
+    fetch "$SDK_URL" "$DL/ps5-payload-sdk-$SDK_RELEASE.zip" "$SDK_SHA256"
     rm -rf "$DEPS/.sdk-extract"; mkdir -p "$DEPS/.sdk-extract"
-    unzip -q "$DL/ps5-payload-sdk-$SDK_VERSION.zip" -d "$DEPS/.sdk-extract"
+    unzip -q "$DL/ps5-payload-sdk-$SDK_RELEASE.zip" -d "$DEPS/.sdk-extract"
     [ -f "$DEPS/.sdk-extract/ps5-payload-sdk/toolchain/prospero.sh" ] || die "the SDK archive has no toolchain"
     rm -rf "$SDK_DIR"
     mv "$DEPS/.sdk-extract/ps5-payload-sdk" "$SDK_DIR"
+    say "startup code (crt) of the SDK at ${SDK_CRT_COMMIT:0:7}"
+    CRT_SRC="$SRC/sdk-crt"
+    rm -rf "$CRT_SRC"; git init -q "$CRT_SRC"
+    git -C "$CRT_SRC" fetch -q --depth 1 "$SDK_REPO" "$SDK_CRT_COMMIT" # a commit id is a checksum of the content
+    git -C "$CRT_SRC" checkout -q FETCH_HEAD
+    make -C "$CRT_SRC/crt" DESTDIR="$SDK_DIR" install >"$LOGS/sdk-crt.log" 2>&1 || { tail -30 "$LOGS/sdk-crt.log"; die "building the SDK startup code failed (log: $LOGS/sdk-crt.log)"; }
     printf '%s\n' "$SDK_VERSION" >"$SDK_DIR/.ps5tm-sdk-version"
     rmdir "$DEPS/.sdk-extract"
 else
