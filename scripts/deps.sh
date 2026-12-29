@@ -15,9 +15,9 @@ SRC="$DEPS/src"
 LOGS="$DEPS/logs"
 SDK_DIR="$DEPS/ps5-payload-sdk"
 
-SDK_VERSION="v0.45" # v0.42 is the first with firmware 13.60 (the startup code of the SDK knows the firmware versions); v0.41 stops at 13.40/13.42
+SDK_VERSION="v0.50" # the startup code of the SDK knows the firmware versions one by one: v0.50 is the first with firmware 14.20-14.42
 SDK_URL="https://github.com/ps5-payload-dev/sdk/releases/download/${SDK_VERSION}/ps5-payload-sdk.zip"
-SDK_SHA256="5fac64093d0e3e69f2584ce7935f24f703f622d9681f1495c85b9f00d1291a2c"
+SDK_SHA256="2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2"
 
 ZLIB_URL="https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz"
 ZLIB_SHA256="9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23"
